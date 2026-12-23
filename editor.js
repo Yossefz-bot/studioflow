@@ -1,109 +1,25 @@
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-const uid = () => Math.random().toString(36).slice(2, 10);
-const FONT_FILES = { Heebo:'heebo', Assistant:'assistant', Rubik:'rubik', 'Secular One':'secular-one', 'Varela Round':'varela-round', 'Suez One':'suez-one', Alef:'alef', 'Frank Ruhl Libre':'frank-ruhl-libre' };
-const FONTS = [...Object.keys(FONT_FILES), 'Arial', 'Tahoma'];
-const NAMES = { text:'טקסט', image:'תמונה', clock:'שעון', list:'רשימת נתונים', table:'טבלה', tag:'תג', shape:'צורה', circle:'עיגול', line:'קו' };
-const BASE = { x:440, y:280, w:400, h:120, text:'', size:40, color:'#ffffff', fill:'#24344d', accent:'#ffd44b', font:'Heebo', bold:false, align:'center', opacity:100, line:1.35, spacing:0, padding:0, scroll:'none', valign:'' };
-const PRESETS = {
-  text:{ text:'טקסט חדש', w:480, h:70, opacity:0, fit:true }, clock:{ w:460, h:130, size:96, bold:true, color:'#ffd44b', format:'long' },
-  list:{ w:380, h:300, size:28, fit:true, text:'פריט ראשון | 10:00\nפריט שני | 12:30\nפריט שלישי | 18:00' }, table:{ w:620, h:240, size:26, fit:true, text:'שעה | פעילות | מיקום\n09:00 | פתיחה | אולם\n10:30 | הרצאה | כיתה א' },
-  tag:{ w:220, h:64, size:28, text:'חדש', fill:'#12aeea', color:'#06121f', bold:true }, shape:{ w:320, h:200, fill:'#12aeea', radius:24 }, circle:{ w:200, h:200, fill:'#12aeea' },
-  line:{ w:480, h:30, size:6, color:'#12aeea' }, image:{ w:480, h:320, cover:'cover', radius:16 }
-};
-const make = (type, extra = {}) => ({ ...BASE, id:uid(), type, ...PRESETS[type], ...extra });
-const BOARD = { ink:'#f7f1e3', gold:'#f3c677', card:'#ffffff' };
-const heading2 = (text, x, y, w) => make('text', { text, x, y, w, h:40, size:26, bold:true, color:BOARD.gold });
-const TEMPLATES = {
-  blank:() => [],
-  board:() => [
-    make('shape', { x:0, y:0, w:1280, h:92, fill:'#0a2624', radius:0 }), make('text', { text:'{תאריך עברי}', x:850, y:20, w:400, h:54, size:36, bold:true, color:BOARD.gold, align:'right', valign:'middle' }),
-    make('text', { text:'{יום בשבוע} · פרשת {פרשת השבוע}', x:380, y:20, w:450, h:54, size:30, color:BOARD.ink, valign:'middle' }), make('text', { text:'{תאריך לועזי}', x:30, y:20, w:300, h:54, size:28, color:BOARD.ink, align:'left', valign:'middle' }),
-    heading2('זמני היום ב{עיר}', 850, 112, 400), make('list', { text:'{לוח זמנים מלא}', x:850, y:162, w:400, h:440, size:27, color:BOARD.ink, accent:BOARD.gold, fill:BOARD.card, opacity:7 }),
-    make('clock', { x:380, y:150, w:450, h:170, size:124, color:BOARD.ink, format:'short' }), make('text', { text:'שעון 770: {שעון 770}', x:380, y:310, w:450, h:44, size:26, color:BOARD.gold }),
-    make('text', { text:'{גבורות}\n{ברכת השנים}', x:400, y:384, w:410, h:100, size:28, color:BOARD.ink, fill:BOARD.card, opacity:7, radius:16, padding:10, valign:'middle' }), make('text', { text:'כניסת שבת {כניסת שבת}   ·   צאת שבת {צאת שבת}', x:380, y:510, w:450, h:80, size:27, color:BOARD.ink, valign:'middle' }),
-    heading2('לימוד יומי', 30, 112, 330), make('text', { text:'חומש: {חומש יומי}\nתהילים: {תהילים יומי}\nתניא: {תניא יומי}\n\nרמב״ם, פרק אחד:\n{רמב״ם פרק אחד}\n\nשלושה פרקים:\n{רמב״ם שלושה פרקים}\n\nספר המצוות:\n{ספר המצוות}', x:30, y:162, w:330, h:440, size:24, line:1.3, color:BOARD.ink, fill:BOARD.card, opacity:7, radius:16, padding:16, align:'right' }),
-    make('shape', { x:0, y:630, w:1280, h:90, fill:'#0a2624', radius:0 }), make('text', { text:'כאן כותבים הודעה, הקדשה או שם המקום', x:60, y:645, w:1160, h:60, size:32, color:BOARD.gold, valign:'middle' })
-  ],
-  times:() => [make('text', { text:'זמני היום ב{עיר}', x:140, y:40, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{יום בשבוע}, {תאריך עברי}', x:140, y:118, w:1000, h:50, size:32 }), make('list', { x:290, y:190, w:700, h:390, size:36, text:'{לוח זמנים מלא}', accent:BOARD.gold, fill:'#ffffff', opacity:7 }), make('clock', { x:440, y:600, w:400, h:90, size:64, format:'short' })],
-  study:() => [make('text', { text:'הלימוד היומי', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{תאריך עברי}', x:140, y:124, w:1000, h:50, size:32 }), make('list', { x:140, y:200, w:1000, h:460, size:32, text:'חומש | {חומש יומי}\nתהילים | {תהילים יומי}\nתניא | {תניא יומי}\nרמב״ם, פרק אחד | {רמב״ם פרק אחד}\nרמב״ם, שלושה פרקים | {רמב״ם שלושה פרקים}\nספר המצוות | {ספר המצוות}', accent:'#ffffff', color:BOARD.gold, fill:'#ffffff', opacity:7 })],
-  events:() => [make('text', { text:'לוח אירועים להיום', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('list', { x:240, y:160, w:800, h:380, size:36, text:'{לוח אירועים}', accent:BOARD.gold, fill:'#ffffff', opacity:7 }), make('text', { text:'הבא בתור: {האירוע הבא}, עוד {זמן עד האירוע הבא}', x:140, y:580, w:1000, h:80, size:36, valign:'middle' })],
-  notice:() => [make('tag', { text:'הודעה', x:510, y:120, w:260 }), make('text', { text:'כותרת ההודעה', x:140, y:220, w:1000, h:110, size:80, bold:true }), make('text', { text:'כאן כותבים את הפרטים', x:140, y:370, w:1000, h:160, size:38 })]
-};
-const newScreen = (name, template = 'blank', extra = {}) => ({ id:uid(), name, start:'', end:'', days:[1, 2, 3, 4, 5, 6, 7], seconds:10, bg:template === 'blank' || template === 'notice' ? '#141c28' : '#10332f', bgImage:'', elements:TEMPLATES[template](), ...extra });
-
 let settings = { ...StudioLive.DEFAULTS }, stopSource = () => {}, screens = [], active = 0, selected = null, scale = 1, history = [], saveTimer = 0, imageTarget = 'element';
 const stage = $('#stage'), wrap = $('#stage-wrap');
 const screen = () => screens[active];
 const element = () => screen()?.elements.find(item => item.id === selected) || null;
 
 /* ---------- storage ---------- */
-const database = new Promise(resolve => {
-  try {
-    const request = indexedDB.open('studioflow', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('project');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => resolve(null);
-  } catch { resolve(null); }
-});
-async function store(mode, run) {
-  const db = await database;
-  if (!db) throw new Error('no storage');
-  return new Promise((resolve, reject) => { const t = db.transaction('project', mode), r = run(t.objectStore('project')); t.oncomplete = () => resolve(r.result); t.onerror = t.onabort = () => reject(t.error); });
-}
 function save() {
   $('#save').textContent = 'שומר…'; $('#save').classList.remove('error');
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try { await store('readwrite', s => s.put({ version:3, screens, settings }, 'current')); $('#save').textContent = 'נשמר בדפדפן הזה'; }
+  const mine = saveTimer = setTimeout(async () => {
+    try { await writeProject({ screens, settings }); if (saveTimer === mine) saveTimer = 0; $('#save').textContent = 'נשמר בדפדפן הזה'; }
     catch { $('#save').textContent = 'לא הצלחנו לשמור. כדאי להוריד גיבוי מתפריט הקבצים.'; $('#save').classList.add('error'); }
   }, 300);
 }
 
-/* Accepts saved projects, backups, and the list the first version kept in localStorage. */
-function normalize(list) {
-  if (!Array.isArray(list)) return [];
-  const number = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-  const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-  const picture = value => /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(value || '') ? value : '';
-  return list.filter(item => item && typeof item === 'object').map((item, index) => ({
-    ...newScreen(String(item.name || `מסך ${index + 1}`).slice(0, 80)),
-    start:String(item.start || '').slice(0, 16), end:String(item.end || '').slice(0, 16),
-    days:Array.isArray(item.days) ? item.days.map(Number).filter(day => day >= 1 && day <= 7) : [1, 2, 3, 4, 5, 6, 7],
-    seconds:Math.min(3600, Math.max(3, number(item.seconds, 10))), bg:color(item.bg, '#141c28'), bgImage:picture(item.bgImage),
-    elements:Array.isArray(item.elements) ? item.elements.filter(e => e && NAMES[e.type]).map(e => ({
-      ...make(e.type), x:number(e.x, 0), y:number(e.y, 0), w:Math.max(10, number(e.w, 200)), h:Math.max(10, number(e.h, 80)), text:String(e.text ?? '').slice(0, 5000),
-      size:Math.min(400, Math.max(1, number(e.size, 40))), opacity:Math.min(100, Math.max(0, number(e.opacity, e.type === 'text' ? 0 : 100))), line:Math.min(3, Math.max(.8, number(e.line, 1.35))), spacing:Math.min(40, Math.max(-5, number(e.spacing, 0))), padding:Math.min(120, Math.max(0, number(e.padding, 0))),
-      valign:['top', 'middle', 'bottom'].includes(e.valign) ? e.valign : '', scroll:['up', 'down', 'pingpong'].includes(e.scroll) ? e.scroll : 'none', color:color(e.color, '#ffffff'), fill:color(e.fill, '#24344d'), accent:color(e.accent, '#ffd44b'),
-      font:FONTS.includes(e.font) ? e.font : 'Heebo', bold:Boolean(e.bold), align:['right', 'center', 'left'].includes(e.align) ? e.align : 'center',
-      radius:number(e.radius, 0), format:e.format === 'short' ? 'short' : 'long', cover:(e.cover || e.fit) === 'contain' ? 'contain' : 'cover', fit:e.fit === true, src:picture(e.src)
-    })) : TEMPLATES[index === 0 ? 'board' : 'blank']()
-  }));
-}
-function normalizeSettings(value) {
-  const base = StudioLive.DEFAULTS, given = value && typeof value === 'object' ? value : {}, known = StudioLive.CITIES.find(city => city.name === given.city), number = (item, min, max, fallback) => Number.isFinite(Number(item)) && item !== '' && item !== null ? Math.min(max, Math.max(min, Number(item))) : fallback;
-  let tz = String(given.tz || base.tz); try { new Intl.DateTimeFormat('en', { timeZone:tz }); } catch { tz = base.tz; }
-  return {
-    city:String(given.city || base.city).slice(0, 60), lat:known ? known.lat : number(given.lat, -65, 65, base.lat), lon:known ? known.lon : number(given.lon, -180, 180, base.lon), elevation:known ? known.elevation : number(given.elevation, 0, 5000, 0), tz:known ? known.tz : tz, israel:known ? known.israel : given.israel !== false,
-    useElevation:given.useElevation !== false, nightDate:given.nightDate !== false, candles:number(given.candles, 0, 90, known?.candles ?? base.candles), method:['chabad', 'gra', 'mga'].includes(given.method) ? given.method : base.method,
-    fields:(Array.isArray(given.fields) ? given.fields : []).filter(Array.isArray).slice(0, 60).map(([name, text]) => [String(name ?? '').replace(/[{}\n]/g, '').slice(0, 40), String(text ?? '').slice(0, 1000)]),
-    events:(Array.isArray(given.events) ? given.events : []).filter(e => e && typeof e === 'object').slice(0, 60).map(e => ({ title:String(e.title ?? '').slice(0, 120), time:/^\d\d:\d\d$/.test(e.time) ? e.time : '' })),
-    source:/^https:\/\//i.test(given.source || '') ? String(given.source).slice(0, 500) : ''
-  };
-}
 function applySettings() { StudioPlayer.configure(settings); }
 function followSource() {
   stopSource(); const note = $('#source-note');
   if (note) note.textContent = settings.source ? 'טוען…' : '';
   stopSource = StudioPlayer.follow(settings.source, (good, detail) => { const line = $('#source-note'); if (line) line.textContent = good ? `עודכן ב־${detail.toLocaleTimeString('he-IL')}` : 'לא הצלחנו לקרוא את המקור. הוא צריך להיות JSON ולאפשר גישה מאתרים אחרים (CORS).'; if (good) { renderStage(); renderValues(); } });
 }
-async function load() {
-  let list = [];
-  try { const saved = await store('readonly', s => s.get('current')); list = normalize(saved?.screens); settings = normalizeSettings(saved?.settings); } catch {}
-  applySettings();
-  if (!list.length) { try { list = normalize(JSON.parse(localStorage.getItem('studioflow-screens') || '[]')); } catch {} }
-  screens = list.length ? list : [newScreen('לוח היום', 'board'), newScreen('הלימוד היומי', 'study')];
-}
+async function load() { ({ screens, settings } = await readProject()); applySettings(); }
 
 /* ---------- history ---------- */
 let lastKey = '', lastTime = 0;
@@ -137,13 +53,6 @@ function markSelected() {
 function resize() { scale = StudioPlayer.fit(stage, wrap); }
 function renderAll() { active = Math.min(active, screens.length - 1); renderStage(); renderProps(); renderScreens(); renderData(); }
 
-const field = (label, control) => { const box = document.createElement('div'), name = document.createElement('label'); name.className = 'field-label'; name.textContent = label; control.id ||= `f-${uid()}`; name.htmlFor = control.id; box.append(name, control); return box; };
-const input = (type, value, attributes = {}) => Object.assign(document.createElement(type === 'textarea' ? 'textarea' : 'input'), type === 'textarea' ? {} : { type }, attributes, { value });
-const select = (options, value) => { const node = document.createElement('select'); options.forEach(([key, label]) => node.add(new Option(label, key, false, key === value))); return node; };
-const button = (label, action, className = '') => { const node = document.createElement('button'); node.type = 'button'; node.textContent = label; node.className = className; node.onclick = action; return node; };
-const row = (...nodes) => { const node = document.createElement('div'); node.className = `row${nodes.length === 3 ? ' three' : ''}`; node.append(...nodes); return node; };
-const heading = (text, level = 'h3') => Object.assign(document.createElement(level), { textContent:text });
-
 function bind(control, target, key, convert = value => value) {
   control.oninput = () => {
     const value = convert(control.value);
@@ -157,13 +66,14 @@ function renderProps() {
   const panel = $('#props'), item = element(), page = screen();
   panel.replaceChildren();
   if (!item) {
-    panel.append(heading('הגדרות המסך', 'h2'), field('צבע רקע', bind(input('color', page.bg), page, 'bg')),
-      button(page.bgImage ? 'החלפת תמונת רקע' : 'תמונת רקע', () => pickImage('background'), 'wide'));
+    const automatic = button('הרקע שלי מעמוד הניהול', () => change(() => { page.auto = !page.auto; }), 'wide'); automatic.setAttribute('aria-pressed', page.auto);
+    panel.append(heading('הגדרות המסך', 'h2'), automatic, Object.assign(document.createElement('p'), { className:'hint', textContent:page.auto ? 'את התמונה מעלים בעמוד הניהול, תחת "רקעים".' : 'כרגע למסך הזה יש רקע משלו.' }), heading('זמנים נפרדים'), row(button('שם וזמן', () => scatterTimes(true), 'wide'), button('זמן בלבד', () => scatterTimes(false), 'wide')), Object.assign(document.createElement('p'), { className:'hint', textContent:'כל זמן הופך לרכיב משלו, וגוררים אותו למקום המתאים. "זמן בלבד" מתאים לרקע שהשמות כבר כתובים עליו.' }), field('צבע רקע', bind(input('color', page.bg), page, 'bg')),
+      button(page.bgImage ? 'החלפת תמונת הרקע' : 'תמונת רקע רק למסך הזה', () => pickImage('background'), 'wide'));
     if (page.bgImage) panel.append(button('הסרת תמונת הרקע', () => change(() => { page.bgImage = ''; }), 'wide'));
     panel.append(Object.assign(document.createElement('p'), { className:'hint', textContent:page.elements.length ? 'לחצו על רכיב במסך כדי לערוך אותו.' : 'המסך ריק. הוסיפו טקסט, תמונה או שעון מהסרגל למעלה.' }));
     return;
   }
-  panel.append(heading(NAMES[item.type], 'h2'));
+  panel.append(heading(item.title || NAMES[item.type], 'h2'));
   const has = (...types) => types.includes(item.type);
   if (has('text', 'tag', 'list', 'table')) {
     const area = bind(input('textarea', item.text, { rows:has('text', 'tag') ? 4 : 7 }), item, 'text'); area.id = 'content';
@@ -188,7 +98,8 @@ function renderProps() {
   if (has('text', 'list', 'table')) panel.append(field('ריפוד', bind(input('range', item.padding, { min:0, max:80 }), item, 'padding', Number)));
   if (has('list', 'table')) panel.append(field('צבע הדגשה', bind(input('color', item.accent), item, 'accent')));
   if (has('text', 'shape', 'image')) panel.append(field('עיגול פינות', bind(input('range', item.radius, { min:0, max:160 }), item, 'radius', Number)));
-  panel.append(heading('מיקום'));
+  const place = (key, label) => { const node = bind(input('number', Math.round(item[key])), item, key, Number); node.dataset.place = key; return field(label, node); };
+  panel.append(heading('מיקום'), row(place('x', 'משמאל'), place('y', 'מלמעלה')), row(place('w', 'רוחב'), place('h', 'גובה')));
   panel.append(button('מרכוז לרוחב המסך', () => change(() => { item.x = Math.round((StudioPlayer.WIDTH - item.w) / 2); }), 'wide'));
   panel.append(row(button('הבאה לחזית', () => reorder(1), 'wide'), button('שליחה לרקע', () => reorder(-1), 'wide')), row(button('שכפול', duplicate, 'wide'), button('מחיקה', remove, 'wide danger')));
 }
@@ -272,7 +183,25 @@ function renderScreens() {
   }));
 }
 
+function scatterTimes(named) {
+  change(() => {
+    // The combined list is replaced in its own place, so no time appears twice.
+    const list = screen().elements.find(item => item.text === '{לוח זמנים מלא}'), area = list || { x:850, y:110, w:400, h:500 };
+    screen().elements = screen().elements.filter(item => item !== list);
+    screen().elements.push(...separateTimes(named, area, settings.hidden));
+  });
+  toast('הזמנים נוספו. גררו כל אחד למקום שלו; לחיצה על זמן מראה איזה הוא.');
+}
+
 /* ---------- pointer and keyboard ---------- */
+/* Lines an element up with the screen centre and with the edges and centres of its neighbours. */
+function snap(item, axis, size, middle) {
+  const lines = [middle], reach = 7;
+  screen().elements.forEach(other => { if (other !== item && other[size] < 1200) lines.push(other[axis], other[axis] + other[size] / 2, other[axis] + other[size]); });
+  let best = null;
+  for (const line of lines) for (const part of [.5, 0, 1]) { const gap = Math.abs(item[axis] + item[size] * part - line); if (gap < reach && (!best || gap < best.gap)) best = { gap, line, to:Math.round(line - item[size] * part) }; }
+  if (!best) return null; item[axis] = best.to; return best.line;
+}
 stage.addEventListener('pointerdown', event => {
   const node = event.target.closest('.el');
   const next = node?.dataset.id || null;
@@ -288,9 +217,8 @@ stage.addEventListener('pointerdown', event => {
     if (resizing) { item.w = Math.max(20, Math.round(from.w + dx)); item.h = Math.max(16, Math.round(from.h + dy)); if (item.type === 'circle') item.h = item.w; }
     else {
       item.x = Math.round(from.x + dx); item.y = Math.round(from.y + dy);
-      const midX = Math.abs(item.x + item.w / 2 - 640) < 10, midY = Math.abs(item.y + item.h / 2 - 360) < 10;
-      if (midX) item.x = Math.round(640 - item.w / 2); if (midY) item.y = Math.round(360 - item.h / 2);
-      $('.guide.v').hidden = !midX; $('.guide.h').hidden = !midY;
+      const x = snap(item, 'x', 'w', 640), y = snap(item, 'y', 'h', 360);
+      Object.assign($('.guide.v').style, { left:`${x - 1}px` }); $('.guide.v').hidden = x === null; Object.assign($('.guide.h').style, { top:`${y - 1}px` }); $('.guide.h').hidden = y === null;
       // Keep part of the element inside so it can always be grabbed again.
       item.x = Math.min(1240, Math.max(40 - item.w, item.x)); item.y = Math.min(690, Math.max(30 - item.h, item.y));
     }
@@ -300,7 +228,7 @@ stage.addEventListener('pointerdown', event => {
   const up = () => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     $$('.guide').forEach(guide => { guide.hidden = true; });
-    if (moved) { history.push(before); lastKey = ''; $('#undo').disabled = false; if (item.type === 'line' && resizing) renderStage(); save(); }
+    if (moved) { $$('[data-place]').forEach(node => { node.value = Math.round(item[node.dataset.place]); }); history.push(before); lastKey = ''; $('#undo').disabled = false; if (item.type === 'line' && resizing) renderStage(); save(); }
   };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
@@ -314,22 +242,16 @@ addEventListener('keydown', event => {
   if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); remove(); return; }
   if ((event.ctrlKey || event.metaKey) && event.code === 'KeyD') { event.preventDefault(); duplicate(); return; }
   const step = { ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1] }[event.key];
-  if (step) { event.preventDefault(); remember(`${item.id}-move`); item.x += step[0] * (event.shiftKey ? 20 : 2); item.y += step[1] * (event.shiftKey ? 20 : 2); renderStage(); save(); }
+  if (step) { event.preventDefault(); remember(`${item.id}-move`); item.x += step[0] * (event.shiftKey ? 20 : 2); item.y += step[1] * (event.shiftKey ? 20 : 2); renderStage(); $$('[data-place]').forEach(node => { node.value = Math.round(item[node.dataset.place]); }); save(); }
 });
 
 /* ---------- images ---------- */
 function pickImage(target) { imageTarget = target; $('#image-file').value = ''; $('#image-file').click(); }
-async function shrink(file) {
-  const bitmap = await createImageBitmap(file), ratio = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height)), canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * ratio); canvas.height = Math.round(bitmap.height * ratio);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return { src:/png|webp|gif/.test(file.type) ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', .85), ratio:canvas.width / canvas.height };
-}
 $('#image-file').onchange = async event => {
   const file = event.target.files[0]; if (!file) return;
   try {
-    const { src, ratio } = await shrink(file);
-    if (imageTarget === 'background') change(() => { screen().bgImage = src; });
+    const { src, ratio } = await shrinkPicture(file);
+    if (imageTarget === 'background') change(() => { screen().bgImage = src; screen().auto = false; });
     else if (imageTarget === 'replace' && element()) change(() => { element().src = src; });
     else { const w = Math.round(Math.min(640, 440 * ratio)); add('image', { src, w, h:Math.round(w / ratio) }); }
   } catch { toast('לא הצלחנו לפתוח את התמונה. נסו קובץ JPG או PNG.'); }
@@ -373,7 +295,6 @@ $('#json-file').onchange = async event => {
   try { const saved = JSON.parse(await file.text()), list = normalize(saved.screens); if (!list.length) throw new Error(); change(() => { screens = list; active = 0; selected = null; if (saved.settings) { settings = normalizeSettings(saved.settings); applySettings(); } }); followSource(); toast('הגיבוי נפתח. אפשר לחזור אחורה עם ↶'); }
   catch { toast('הקובץ הזה אינו גיבוי של StudioFlow'); }
 };
-function toast(text) { const node = $('#toast'); node.textContent = text; node.classList.add('show'); clearTimeout(node.timer); node.timer = setTimeout(() => node.classList.remove('show'), 3200); }
 function closeMenu() { $('#files-menu').hidden = true; $('#files').setAttribute('aria-expanded', 'false'); }
 function setTab(name) { $('.app').dataset.tab = name; $$('[data-tab]:not(.app)').forEach(node => node.setAttribute('aria-current', node.dataset.tab === name || (name === 'design' && node.dataset.tab === 'screens' && Boolean(node.closest('.side-tabs'))))); }
 
@@ -384,8 +305,10 @@ $('#present').onclick = startShow; $('#exit').onclick = stopShow;
 $('#files').onclick = event => { event.stopPropagation(); const open = $('#files-menu').hidden; $('#files-menu').hidden = !open; $('#files').setAttribute('aria-expanded', open); };
 document.addEventListener('click', closeMenu);
 $('#export-html').onclick = () => exportHtml().catch(() => toast('הייצוא נכשל. נסו שוב.'));
-$('#export-json').onclick = () => download('studioflow-backup.json', JSON.stringify({ version:3, screens, settings }), 'application/json');
+$('#export-json').onclick = () => download('studioflow-backup.json', JSON.stringify({ version:4, screens, settings }), 'application/json');
 $('#import-json').onclick = () => { $('#json-file').value = ''; $('#json-file').click(); };
 $('#new-screen').onclick = () => { const template = $('#template'); change(() => { screens.push(newScreen(template.value === 'blank' ? 'מסך חדש' : template.selectedOptions[0].text, template.value)); active = screens.length - 1; selected = null; }); };
 
 load().then(() => { renderAll(); resize(); followSource(); new ResizeObserver(resize).observe(wrap); setInterval(() => StudioPlayer.tick(stage), 500); setInterval(renderValues, 30000); if (location.hash === '#play') startShow(); });
+/* A change made in the management page appears here right away, also while the show is running. */
+channel?.addEventListener('message', async () => { if (saveTimer) return; const source = settings.source; await load(); selected = null; history = []; $('#undo').disabled = true; renderAll(); if (settings.source !== source) followSource(); });

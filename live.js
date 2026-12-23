@@ -17,7 +17,7 @@ const StudioLive = (() => {
     ['ניו יורק (ברוקלין)', 40.669, -73.9429, 20, 'America/New_York'], ['מיאמי', 25.7617, -80.1918, 2, 'America/New_York'], ['לוס אנג׳לס', 34.0522, -118.2437, 90, 'America/Los_Angeles'], ['טורונטו', 43.6532, -79.3832, 76, 'America/Toronto'],
     ['לונדון', 51.5074, -.1278, 25, 'Europe/London'], ['פריז', 48.8566, 2.3522, 35, 'Europe/Paris'], ['מוסקבה', 55.7558, 37.6173, 150, 'Europe/Moscow'], ['מלבורן', -37.8136, 144.9631, 30, 'Australia/Melbourne']
   ].map(([name, lat, lon, elevation, tz]) => ({ name, lat, lon, elevation, candles:18, tz, israel:false })));
-  const DEFAULTS = { city:'ירושלים', lat:31.778, lon:35.2354, elevation:754, useElevation:true, tz:'Asia/Jerusalem', israel:true, candles:40, method:'chabad', nightDate:true, fields:[], events:[], source:'' };
+  const DEFAULTS = { city:'ירושלים', lat:31.778, lon:35.2354, elevation:754, useElevation:true, tz:'Asia/Jerusalem', israel:true, candles:40, method:'chabad', nightDate:true, fields:[], events:[], source:'', message:'כאן כותבים הודעה, הקדשה או שם המקום', hidden:[], dates:[], backgrounds:{ main:'', own:{} } };
 
   /* ---------- small helpers ---------- */
   const DAY = 86400000, RAD = Math.PI / 180, GREG = new Map(), HEB = new Map(), CLOCK = new Map();
@@ -163,6 +163,38 @@ const StudioLive = (() => {
     return `היום ${n} לעומר${weeks ? ` (${weeks === 1 ? 'שבוע אחד' : `${weeks} שבועות`}${days ? ` ו־${days === 1 ? 'יום אחד' : `${days} ימים`}` : ''})` : ''}`;
   }
 
+  /*
+   * Which background fits this moment. Festivals and Shabbat begin at candle lighting
+   * or sunset and last until nightfall; fasts that start in the morning follow the civil day.
+   */
+  const OCCASIONS = { shabbat:'שבת קודש', rosh_chodesh:'ראש חודש', rosh_hashana:'ראש השנה', yom_kippur:'יום כיפור', sukkot:'סוכות', simchat_torah:'שמחת תורה', chanukah:'חנוכה', tu_bishvat:'ט״ו בשבט', purim:'פורים', pesach:'פסח', lag_baomer:'ל״ג בעומר', shavuot:'שבועות', chassidic:'ימי חסידות', fast:'תענית' };
+  function occasion(now = new Date(), settings = {}) {
+    const s = { ...DEFAULTS, ...settings }, day = civilDay(now, s.tz), today = zmanim(day, s), time = now.getTime(), h = hebrew(day), late = today.sunset && time >= today.sunset, next = hebrew(day + 1), leap = isLeap(h.year), abroad = !s.israel;
+    const holy = (d, date) => {
+      if (weekday(d) === 6) return true;
+      const { month, day:n } = date;
+      return (month === 'Tishri' && (n <= 2 || n === 10 || n === 15 || n === 22 || (abroad && (n === 16 || n === 23)))) || (month === 'Nisan' && (n === 15 || n === 21 || (abroad && (n === 16 || n === 22)))) || (month === 'Sivan' && (n === 6 || (abroad && n === 7)));
+    };
+    const lights = today.sunset - s.candles * 60000, night = today.tzeitShabbat || today.sunset;
+    // Holy days are kept until nightfall, and the next one begins before sunset.
+    const at = holy(day, h) && time < night ? day : holy(day + 1, next) && time >= lights ? day + 1 : late ? day + 1 : day, x = hebrew(at), adar = leap ? 'Adar II' : 'Adar';
+    const own = (s.dates || []).find(item => item.day === x.day && (item.month === x.month || (item.month === 'Adar' && x.month === adar)));
+    if (own) return { key:'own', name:own.name, id:own.id };
+    const is = (month, from, to = from) => x.month === month && x.day >= from && x.day <= to, found = key => ({ key });
+    if (is('Tishri', 1, 2)) return found('rosh_hashana'); if (is('Tishri', 10)) return found('yom_kippur'); if (is('Tishri', 15, 21)) return found('sukkot'); if (is('Tishri', 22, abroad ? 23 : 22)) return found('simchat_torah');
+    if (is('Nisan', 15, abroad ? 22 : 21)) return found('pesach'); if (is('Sivan', 6, abroad ? 7 : 6)) return found('shavuot');
+    for (let back = 0; back < 8; back += 1) { const lit = hebrew(at - back); if (lit.month === 'Kislev' && lit.day === 25) return found('chanukah'); }
+    if (weekday(at) === 6) return found('shabbat');
+    if (is(adar, 14, 15)) return found('purim'); if (is('Shevat', 15)) return found('tu_bishvat'); if (is('Iyar', 18)) return found('lag_baomer');
+    const fastDay = (month, n, early) => { for (const shift of [0, 1]) { const d = hebrew(at - shift); if (d.month === month && d.day === n && !early) return shift ? weekday(at - 1) === 6 : weekday(at) !== 6; } return false; };
+    const esther = x.month === adar && (x.day === 13 ? weekday(at) !== 6 : x.day === 11 && weekday(at) === 4);
+    if (fastDay('Av', 9)) return found('fast');
+    if (at === day && (fastDay('Tishri', 3) || fastDay('Tamuz', 17) || is('Tevet', 10) || esther)) return found('fast');
+    if (is('Kislev', 19, 20) || is('Shevat', 10, 11) || is('Nisan', 11) || is('Tamuz', 12, 13) || is('Elul', 18)) return found('chassidic');
+    if ((x.day === 1 && x.month !== 'Tishri') || x.day === 30) return found('rosh_chodesh');
+    return found('weekday');
+  }
+
   /* ---------- all values ---------- */
   const clock = (time, tz, seconds, twelve) => Number.isFinite(time) ? cached(CLOCK, `${tz}${seconds}${twelve}`, () => new Intl.DateTimeFormat(twelve ? 'en-US' : 'he-IL', { timeZone:tz, hour:twelve ? 'numeric' : '2-digit', minute:'2-digit', ...(seconds ? { second:'2-digit' } : {}), hour12:Boolean(twelve) })).format(time) : '—';
   /* Printed minutes lean to the safe side: deadlines round down, beginnings round up. */
@@ -181,15 +213,15 @@ const StudioLive = (() => {
   const dayCache = { key:'', value:null };
   /* Everything that stays the same between midnight, sunset and settings changes. */
   function daily(now, s) {
-    const day = civilDay(now, s.tz), today = zmanim(day, s), night = s.nightDate && today.sunset && now >= today.sunset, key = `${day}|${night}|${JSON.stringify(s)}|${JSON.stringify(external)}`;
+    const day = civilDay(now, s.tz), today = zmanim(day, s), night = s.nightDate && today.sunset && now >= today.sunset, key = `${day}|${night}|${JSON.stringify({ ...s, backgrounds:0, dates:0 })}|${JSON.stringify(external)}`;
     if (dayCache.key === key) return dayCache.value;
     const hebrewDay = night ? day + 1 : day, time = value => clock(value, s.tz), friday = day + ((5 - weekday(day)) + 7) % 7, eve = zmanim(friday, s), exit = zmanim(friday + 1, s), blessing = season(day, s.israel);
-    const list = names => names.map(name => `${name} | ${time(safe(name, today[name]))}`).join('\n');
+    const list = names => names.filter(name => !s.hidden.includes(name)).map(name => `${name} | ${time(safe(name, today[name]))}`).join('\n');
     const groups = [
       ['תאריך', { 'תאריך עברי':hebrewDateText(hebrewDay), 'תאריך לועזי':new Date(day * DAY).toLocaleDateString('he-IL', { timeZone:'UTC' }), 'יום בשבוע':weekday(day) === 6 ? 'שבת קודש' : `יום ${WEEKDAYS[weekday(day)]}`, 'פרשת השבוע':weekPortion(night && weekday(day) === 6 ? day + 1 : day, s.israel), 'גבורות':blessing.gevurot, 'ברכת השנים':blessing.rain, 'ספירת העומר':omer(hebrewDay) }],
       ['זמני היום', { ...Object.fromEntries(['עלות השחר', 'הנץ החמה', 'סוף זמן קריאת שמע', 'סוף זמן תפילה', 'חצות היום', 'מנחה גדולה', 'מנחה קטנה', 'פלג המנחה', 'שקיעה', 'צאת הכוכבים', 'חצות הלילה'].map(name => [name, time(safe(name, today[name]))])), 'כניסת שבת':time(safe('שקיעה', eve.sunset - s.candles * 60000)), 'צאת שבת':time(safe('', exit.tzeitShabbat)), 'לוח זמנים מלא':list(['הנץ החמה', 'סוף זמן קריאת שמע', 'סוף זמן תפילה', 'חצות היום', 'מנחה גדולה', 'שקיעה', 'צאת הכוכבים']), 'עיר':s.city }],
       ['לימוד יומי', { 'חומש יומי':`${weekPortion(day, s.israel)}, ${ALIYOT[weekday(day)]}`, 'תהילים יומי':tehillim(day), 'תניא יומי':tanya(day), 'רמב״ם פרק אחד':rambamOne(day), 'רמב״ם שלושה פרקים':rambamThree(day), 'ספר המצוות':mitzvah(day) }],
-      ['השדות שלי', Object.fromEntries(s.fields.filter(f => f[0]).map(([name, value]) => [name, value]))],
+      ['השדות שלי', { 'הודעה':s.message, ...Object.fromEntries(s.fields.filter(f => f[0]).map(([name, value]) => [name, value])) }],
       ['מקור חיצוני', flatten(external)]
     ].filter(([, values]) => Object.keys(values).length);
     dayCache.key = key; dayCache.value = groups; return groups;
@@ -205,8 +237,12 @@ const StudioLive = (() => {
   }
   const values = (now, settings) => Object.assign({}, ...groups(now, settings).map(([, items]) => items));
   const hasFields = text => /\{[^{}\n]+\}/.test(text || '');
+  /* A line, or a part of a line between dots (·), whose value was switched off disappears with its label. */
+  const shown = (text, hidden) => { const value = String(text || ''); const off = part => [...part.matchAll(/\{([^{}\n]+)\}/g)].some(m => hidden.includes(m[1].trim()));
+    return hidden.length && hasFields(value) ? value.split('\n').flatMap(line => { if (!off(line)) return [line]; const kept = line.split(' · ').filter(part => !off(part)); return kept.length ? [kept.join(' · ')] : []; }).join('\n') : value; };
+  const isHidden = (text, hidden = []) => hidden.length > 0 && hasFields(text) && !shown(text, hidden).trim();
   /* Unknown names stay visible, so a typing mistake is noticed. */
-  const resolve = (text, live) => String(text || '').replace(/\{([^{}\n]+)\}/g, (all, name) => Object.hasOwn(live, name.trim()) ? live[name.trim()] : all);
+  const resolve = (text, live, hidden = []) => shown(text, hidden).replace(/\{([^{}\n]+)\}/g, (all, name) => Object.hasOwn(live, name.trim()) ? live[name.trim()] : all);
 
-  return { CITIES, DEFAULTS, groups, values, resolve, hasFields, setExternal, _test:{ zmanim, hebrewDateText, hebrew, portions, weekPortion, PARSHIOT, rambamOne, rambamThree, tehillim, tanya, mitzvah, season, omer, civilDay } };
+  return { CITIES, DEFAULTS, groups, values, resolve, hasFields, isHidden, setExternal, occasion, OCCASIONS, MONTHS, _test:{ zmanim, hebrewDateText, hebrew, portions, weekPortion, PARSHIOT, rambamOne, rambamThree, tehillim, tanya, mitzvah, season, omer, civilDay } };
 })();

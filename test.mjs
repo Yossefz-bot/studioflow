@@ -14,4 +14,8 @@ assert.match(at('2026-07-01T12:00:00+03:00', place('ירושלים'))['שעון 
 const next = at('2026-12-23T12:00:00+02:00', place('ירושלים', { events:[{ title:'ערבית', time:'19:00' }, { title:'מנחה', time:'13:15' }] })); assert.deepEqual([next['האירוע הבא'], next['זמן עד האירוע הבא']], ['מנחה', '1:15 שעות']);
 Live.setExternal({ info:{ text:'שלום' }, rows:[{ a:'x', b:1 }] }); const outside = at('2026-12-23T12:00:00+02:00', place('ירושלים')); assert.deepEqual([outside['info.text'], outside.rows], ['שלום', 'x | 1']);
 assert.equal(Live.resolve('{שקיעה} {לא קיים}', day), '16:41 {לא קיים}');
+const occasion = (time, more) => Live.occasion(new Date(time), place('ירושלים', more)).key;
+assert.deepEqual(['2026-12-23T12:00:00+02:00', '2026-12-25T15:00:00+02:00', '2026-12-25T16:30:00+02:00', '2026-12-26T18:00:00+02:00', '2026-12-20T12:00:00+02:00', '2026-12-04T17:00:00+02:00', '2027-04-21T19:30:00+03:00', '2027-08-11T20:00:00+03:00', '2025-03-13T12:00:00+02:00'].map(time => occasion(time)), ['weekday', 'weekday', 'shabbat', 'weekday', 'fast', 'chanukah', 'pesach', 'fast', 'fast']);
+assert.equal(occasion('2026-12-23T12:00:00+02:00', { dates:[{ id:'a', name:'x', day:13, month:'Tevet' }] }), 'own');
+assert.equal(Live.resolve('א {שקיעה} · ב {עיר}\nג {שקיעה}', day, ['שקיעה']), 'ב צפת', 'a switched-off value takes its label with it');
 console.log('PASS live data');

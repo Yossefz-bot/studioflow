@@ -14,7 +14,7 @@ const StudioPlayer = (() => {
 
   /* Fills one element with its current text. Returns false when nothing changed. */
   function fill(node, item) {
-    const text = StudioLive.resolve(item.text, refresh()), inner = node.firstChild;
+    const text = StudioLive.resolve(item.text, refresh(), settings.hidden), inner = node.firstChild;
     if (node.dataset.text === text) return false;
     node.dataset.text = text;
     if (item.type === 'text' || item.type === 'tag') inner.textContent = text;
@@ -79,12 +79,29 @@ const StudioPlayer = (() => {
     }
     return node;
   }
+  const showing = new WeakMap();
+  const isOff = item => TEXTUAL.includes(item.type) ? StudioLive.isHidden(item.text, settings.hidden) : item.type === 'clock' && Boolean(settings.hidden?.includes('שעה'));
   const textNodes = root => [...root.querySelectorAll('.el')].filter(node => TEXTUAL.includes(items.get(node)?.type));
+
+  let force = null;
+  const preview = value => { force = value; };
+  /* The person's own picture for this moment: a special date, then the occasion, then the main background. */
+  function occasionPicture() {
+    const chosen = settings.backgrounds || {}, now = force || StudioLive.occasion(new Date(), settings), date = now.key === 'own' && settings.dates?.find(item => item.id === now.id)?.src;
+    return date || chosen.own?.[now.key] || chosen.main || '';
+  }
+  function backdrop(stage, screen) {
+    const picture = (screen.auto && occasionPicture()) || screen.bgImage;
+    if (stage.dataset.picture === (picture || '-') && stage.dataset.color === (screen.bg || '')) return;
+    stage.dataset.picture = picture || '-'; stage.dataset.color = screen.bg || '';
+    Object.assign(stage.style, { backgroundColor:screen.bg || '#111111', backgroundImage:picture ? `url("${picture}")` : 'none', backgroundSize:'cover', backgroundPosition:'center' });
+  }
 
   function draw(stage, screen, moving = false) {
     stage.querySelectorAll('.el').forEach(node => node.remove());
-    Object.assign(stage.style, { backgroundColor:screen.bg || '#111111', backgroundImage:screen.bgImage ? `url("${screen.bgImage}")` : 'none', backgroundSize:'cover', backgroundPosition:'center' });
-    screen.elements.forEach(item => stage.append(drawElement(item)));
+    backdrop(stage, screen); showing.set(stage, screen);
+    // Switched-off items are left out of the show, and stay reachable in the editor.
+    screen.elements.forEach(item => { const off = isOff(item); if (off && moving) return; const node = drawElement(item); if (off) { node.classList.add('is-off'); node.dataset.off = 'מוסתר'; } stage.append(node); });
     const all = () => textNodes(stage).forEach(node => settle(node, items.get(node), moving));
     all();
     // Measure again once the fonts of this screen are ready.
@@ -93,6 +110,7 @@ const StudioPlayer = (() => {
   const resettle = node => { const item = items.get(node); if (item && TEXTUAL.includes(item.type)) settle(node, item, false); };
 
   function isOnAir(screen, now = new Date()) {
+    if (screen.off) return false;
     if (!screen.days.includes(now.getDay() + 1)) return false;
     if (screen.start && now < new Date(screen.start)) return false;
     return !(screen.end && now >= new Date(screen.end));
@@ -105,6 +123,7 @@ const StudioPlayer = (() => {
   }
 
   function tick(root, moving = false) {
+    if (showing.has(root)) backdrop(root, showing.get(root));
     root.querySelectorAll('[data-clock]').forEach(node => { const text = clockText(node.dataset.clock); if (node.firstChild?.nodeValue !== text) node.firstChild.nodeValue = text; });
     textNodes(root).forEach(node => { const item = items.get(node); if (StudioLive.hasFields(item.text) && fill(node, item)) settle(node, item, moving); });
   }
@@ -128,7 +147,7 @@ const StudioPlayer = (() => {
 
   /* Shows every screen that is on air, one after another. Returns a function that stops it. */
   function play(stage, box, getScreens) {
-    let current = null, until = 0;
+    let current = null, until = 0, shown = null;
     const step = () => {
       const on = getScreens().filter(screen => isOnAir(screen));
       if (!on.length) {
@@ -139,8 +158,8 @@ const StudioPlayer = (() => {
       if (index < 0 || (Date.now() >= until && on.length > 1)) {
         const next = on[(index + 1) % on.length];
         current = next.id; until = Date.now() + Math.max(3, Number(next.seconds) || 10) * 1000;
-        draw(stage, next, true);
-      }
+        shown = next; draw(stage, next, true);
+      } else if (on[index] !== shown) { shown = on[index]; draw(stage, shown, true); } // edited meanwhile
       tick(stage, true);
     };
     const resize = () => fit(stage, box);
@@ -150,5 +169,5 @@ const StudioPlayer = (() => {
     return () => { clearInterval(timer); removeEventListener('resize', resize); };
   }
 
-  return { WIDTH, HEIGHT, configure, draw, resettle, isOnAir, fit, tick, follow, play };
+  return { WIDTH, HEIGHT, configure, preview, occasionPicture, draw, resettle, isOff, isOnAir, fit, tick, follow, play };
 })();

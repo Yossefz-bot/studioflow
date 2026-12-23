@@ -18,6 +18,7 @@
     </div>
     <div class="actions">
       <button id="undo" aria-label="ביטול פעולה" title="ביטול (Ctrl+Z)" disabled>↶</button>
+      <a class="link-button" href="manage.html">ניהול</a>
       <button id="files" aria-haspopup="menu" aria-expanded="false">קבצים</button>
       <button id="present" class="primary">הצגה</button>
       <div class="menu" id="files-menu" role="menu" hidden>
@@ -40,7 +41,7 @@
     <div class="side-screens">
     <div class="panel-head"><h2>מסכים</h2><button id="new-screen">＋ מסך חדש</button></div>
     <label class="field-label" for="template">התחלה מתבנית</label>
-    <select id="template"><option value="blank">ריק</option><option value="board">לוח היום המלא</option><option value="times">זמני היום</option><option value="study">הלימוד היומי</option><option value="events">לוח אירועים</option><option value="notice">הודעה</option></select>
+    <select id="template"><option value="blank">ריק</option><option value="board">לוח היום המלא</option><option value="times">זמני היום</option><option value="free">רקע וזמנים שממקמים לבד</option><option value="study">הלימוד היומי</option><option value="events">לוח אירועים</option><option value="notice">הודעה</option></select>
     <div id="screens"></div>
     </div>
     <div id="data"></div>
@@ -54,6 +55,7 @@
 <input type="file" id="image-file" accept="image/*" hidden><input type="file" id="json-file" accept="application/json,.json" hidden>
 <script src="live.js"></script>
 <script src="player.js"></script>
+<script src="model.js"></script>
 <script src="editor.js"></script>
 </body>
 </html>
