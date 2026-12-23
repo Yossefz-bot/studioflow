@@ -4,6 +4,16 @@
 @font-face{font-family:"Assistant";font-weight:200 800;font-display:swap;src:url(fonts/assistant-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
 @font-face{font-family:"Rubik";font-weight:300 900;font-display:swap;src:url(fonts/rubik-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
 @font-face{font-family:"Rubik";font-weight:300 900;font-display:swap;src:url(fonts/rubik-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
+@font-face{font-family:"Secular One";font-weight:400;font-display:swap;src:url(fonts/secular-one-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:"Secular One";font-weight:400;font-display:swap;src:url(fonts/secular-one-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
+@font-face{font-family:"Varela Round";font-weight:400;font-display:swap;src:url(fonts/varela-round-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:"Varela Round";font-weight:400;font-display:swap;src:url(fonts/varela-round-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
+@font-face{font-family:"Suez One";font-weight:400;font-display:swap;src:url(fonts/suez-one-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:"Suez One";font-weight:400;font-display:swap;src:url(fonts/suez-one-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
+@font-face{font-family:"Alef";font-weight:400;font-display:swap;src:url(fonts/alef-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:"Alef";font-weight:400;font-display:swap;src:url(fonts/alef-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:300 900;font-display:swap;src:url(fonts/frank-ruhl-libre-he.woff2) format("woff2");unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+FB1D-FB4F}
+@font-face{font-family:"Frank Ruhl Libre";font-weight:300 900;font-display:swap;src:url(fonts/frank-ruhl-libre-la.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-200B,U+2011-206F,U+20AC}
 :root{--bg:#081326;--panel:#0d192d;--card:#13223a;--line:#263b56;--text:#e8eef7;--muted:#9fb0c7;--accent:#12aeea;--danger:#ff7a87;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden}
@@ -48,12 +58,20 @@ textarea{resize:vertical;min-height:84px}input[type=color]{padding:3px;cursor:po
 .player{position:fixed;inset:0;z-index:100;background:#000}.player-stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden}
 #exit{position:absolute;top:14px;left:14px;width:44px;height:44px;padding:0;opacity:0;transition:opacity .2s}.player:hover #exit,#exit:focus-visible{opacity:.85}
 @media (hover:none){#exit{opacity:.6}}
+.side-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}.side-tabs button[aria-current=true]{background:#0f4562;border-color:var(--accent);font-weight:700}
+.app:not([data-tab=data]) #data,.app[data-tab=data] .side-screens{display:none}
+.picker{margin-top:8px;border-color:var(--accent);color:#8fdcff;font-weight:600}
+.check{display:flex;align-items:center;gap:9px;margin-top:10px;min-height:28px;cursor:pointer}.check input{width:19px;min-height:19px;height:19px;accent-color:var(--accent);flex:none}
+.warn{color:#ffd58a}
+details{border:1px solid var(--line);border-radius:10px;margin-top:7px;background:var(--card)}summary{padding:8px 11px;cursor:pointer;font-weight:600}
+.value{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:right;white-space:normal;font-size:13px}.value:hover{background:#0f4562}.value span{color:var(--muted);flex:none}.value b{font-weight:600;text-align:left;white-space:pre-line;overflow-wrap:anywhere;min-width:0}
+.pair{display:grid;grid-template-columns:104px minmax(0,1fr) 36px;gap:6px;margin-top:6px}.pair input{min-width:0;padding-inline:8px}.small{padding:0;color:var(--danger)}
 @media (max-width:1000px){.app{grid-template-columns:240px minmax(0,1fr) 250px}.top{flex-wrap:wrap}.tools{order:3;flex-basis:100%}.brand{flex:1}}
 @media (max-width:760px){
   .app{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "work" "panel" "tabs"}
-  .props,.screens{grid-area:panel;border:0}.app[data-tab=design] .screens,.app[data-tab=screens] .props{display:none}
+  .props,.screens{grid-area:panel;border:0}.app[data-tab=design] .screens,.app:not([data-tab=design]) .props,.side-tabs{display:none}
   .top{gap:8px;padding:8px 10px}.work{padding:8px 10px 4px;display:block}.stage-wrap{aspect-ratio:16/9}.save{margin:4px 0 0;font-size:12px}
-  .tabs{grid-area:tabs;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);background:#0b1628;padding-bottom:env(safe-area-inset-bottom)}
+  .tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:#0b1628;padding-bottom:env(safe-area-inset-bottom)}
   .tabs button{min-height:50px;border:0;border-radius:0;background:none;color:var(--muted)}.tabs button[aria-current=true]{color:var(--accent);font-weight:700;box-shadow:inset 0 3px var(--accent)}
   button,input,select{min-height:44px}input,select,textarea{font-size:16px}.handle{width:56px;height:56px;right:-28px;bottom:-28px}
 }
