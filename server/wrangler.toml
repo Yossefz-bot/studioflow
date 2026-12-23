@@ -1,0 +1,15 @@
+name = "studioflow-api"
+main = "worker.js"
+compatibility_date = "2026-07-31"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "studioflow"
+database_id = "14a23e2f-c143-49f5-887e-c6a56ee3e731"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "studioflow-media"
+
+[observability]
+enabled = true

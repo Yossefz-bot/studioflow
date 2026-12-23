@@ -8,12 +8,12 @@ function save() {
   $('#save').textContent = 'שומר…'; $('#save').classList.remove('error');
   clearTimeout(saveTimer);
   const mine = saveTimer = setTimeout(async () => {
-    try { await writeProject({ screens, settings }); if (saveTimer === mine) saveTimer = 0; $('#save').textContent = 'נשמר בדפדפן הזה'; }
+    try { await writeProject({ screens, settings }); if (saveTimer === mine) saveTimer = 0; $('#save').textContent = StudioCloud.label(); }
     catch { $('#save').textContent = 'לא הצלחנו לשמור. כדאי להוריד גיבוי מתפריט הקבצים.'; $('#save').classList.add('error'); }
   }, 300);
 }
 
-function applySettings() { StudioPlayer.configure(settings); }
+function applySettings() { StudioPlayer.configure(settings); StudioFeeds.follow(settings, () => { renderStage(); renderValues(); }); }
 function followSource() {
   stopSource(); const note = $('#source-note');
   if (note) note.textContent = settings.source ? 'טוען…' : '';
@@ -115,8 +115,7 @@ function fieldPicker(pick) {
 function insertField(name) {
   const token = `{${name}}`, item = element(), area = $('#content');
   if (item && area) { const at = area.selectionStart ?? area.value.length, end = area.selectionEnd ?? at; area.value = area.value.slice(0, at) + token + area.value.slice(end); area.dispatchEvent(new Event('input')); area.focus(); area.setSelectionRange(at + token.length, at + token.length); return; }
-  const several = /\n/.test(StudioLive.values(new Date(), settings)[name] || '');
-  add(several ? 'list' : 'text', several ? { text:token, h:360 } : { text:token });
+  const { id, type, ...rest } = fieldItem(name, StudioLive.values(new Date(), settings)[name]); add(type, rest);
 }
 function changeSettings(action, key = '') { remember(key); action(); settings = normalizeSettings(settings); applySettings(); renderStage(); renderValues(); save(); }
 function renderValues() {
@@ -284,10 +283,10 @@ async function fontCss() {
   return parts.join('\n');
 }
 async function exportHtml() {
-  const code = (await Promise.all(['live.js', 'player.js'].map(async name => (await fetch(name)).text()))).join('\n'), safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c'), data = safeJson(screens);
+  const code = (await Promise.all(['live.js', 'feeds.js', 'player.js'].map(async name => (await fetch(name)).text()))).join('\n'), safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c'), data = safeJson(screens);
   download('studioflow-presentation.html', `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudioFlow</title><style>${await fontCss()}
 html,body{margin:0;height:100%;background:#000;overflow:hidden}#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;overflow:hidden}</style></head><body><div id="stage"></div><script>${code}
-StudioPlayer.play(document.getElementById('stage'),document.documentElement,()=>SCREENS);<\/script></body></html>`.replace('StudioPlayer.play(document', () => `const SCREENS=${data},SETTINGS=${safeJson(settings)};\nStudioPlayer.configure(SETTINGS);StudioPlayer.follow(SETTINGS.source);\nStudioPlayer.play(document`), 'text/html');
+StudioPlayer.play(document.getElementById('stage'),document.documentElement,()=>SCREENS);<\/script></body></html>`.replace('StudioPlayer.play(document', () => `const SCREENS=${data},SETTINGS=${safeJson(settings)};\nStudioPlayer.configure(SETTINGS);StudioFeeds.follow(SETTINGS);StudioPlayer.follow(SETTINGS.source);\nStudioPlayer.play(document`), 'text/html');
   toast('המצגת ירדה. פותחים אותה בדפדפן של מסך התצוגה.');
 }
 $('#json-file').onchange = async event => {
@@ -309,6 +308,9 @@ $('#export-json').onclick = () => download('studioflow-backup.json', JSON.string
 $('#import-json').onclick = () => { $('#json-file').value = ''; $('#json-file').click(); };
 $('#new-screen').onclick = () => { const template = $('#template'); change(() => { screens.push(newScreen(template.value === 'blank' ? 'מסך חדש' : template.selectedOptions[0].text, template.value)); active = screens.length - 1; selected = null; }); };
 
-load().then(() => { renderAll(); resize(); followSource(); new ResizeObserver(resize).observe(wrap); setInterval(() => StudioPlayer.tick(stage), 500); setInterval(renderValues, 30000); if (location.hash === '#play') startShow(); });
+const loaded = load().then(() => { renderAll(); resize(); followSource(); new ResizeObserver(resize).observe(wrap); setInterval(() => StudioPlayer.tick(stage), 500); setInterval(renderValues, 30000); if (location.hash === '#play') startShow(); });
 /* A change made in the management page appears here right away, also while the show is running. */
-channel?.addEventListener('message', async () => { if (saveTimer) return; const source = settings.source; await load(); selected = null; history = []; $('#undo').disabled = true; renderAll(); if (settings.source !== source) followSource(); });
+async function reload() { if (saveTimer) return; const source = settings.source; await load(); selected = screen() && element() ? selected : null; history = []; $('#undo').disabled = true; renderAll(); if (settings.source !== source) followSource(); }
+channel?.addEventListener('message', reload);
+StudioCloud.watch((state, event) => { if (!saveTimer && !$('#save').classList.contains('error')) $('#save').textContent = StudioCloud.label(); if (event === 'loaded') reload(); if (event === 'replaced') toast('המסכים עודכנו ממכשיר אחר. מוצגת הגרסה החדשה.'); });
+loaded.then(() => StudioCloud.start());

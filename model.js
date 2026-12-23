@@ -19,11 +19,13 @@ const separateTimes = (named, area, hidden = []) => {
   const names = PLACED.filter(name => !hidden.includes(name)), step = area.h / names.length;
   return names.map((name, index) => make('text', { text:named ? `${name} {${name}}` : `{${name}}`, title:name, x:area.x, y:Math.round(area.y + index * step), w:area.w, h:Math.round(Math.min(64, step)), size:named ? 30 : 40, bold:true, valign:'middle' }));
 };
+/* A new element for one live value, in the shape that suits it. */
+const fieldItem = (name, value) => name === 'היום יום' ? make('text', { text:'{היום יום}', title:name, x:240, y:170, w:800, h:400, size:36, line:1.5, align:'right', valign:'middle', fill:'#000000', opacity:45, radius:18, padding:28 }) : String(value || '').includes('\n') || name === 'תחזית לימים הבאים' ? make('list', { text:`{${name}}`, title:name, x:390, y:180, w:500, h:name === 'תחזית לימים הבאים' ? 190 : 360 }) : make('text', { text:`{${name}}`, title:name, x:400, y:325 });
 const TEMPLATES = {
   blank:() => [],
   board:() => [
     make('shape', { x:0, y:0, w:1280, h:92, fill:'#000000', opacity:32, radius:0 }), make('text', { text:'{תאריך עברי}', x:850, y:20, w:400, h:54, size:36, bold:true, color:BOARD.gold, align:'right', valign:'middle' }),
-    make('text', { text:'{יום בשבוע} · פרשת {פרשת השבוע}', x:380, y:20, w:450, h:54, size:30, color:BOARD.ink, valign:'middle' }), make('text', { text:'{תאריך לועזי}', x:30, y:20, w:300, h:54, size:28, color:BOARD.ink, align:'left', valign:'middle' }),
+    make('text', { text:'{יום בשבוע} · פרשת {פרשת השבוע}', x:380, y:20, w:450, h:54, size:30, color:BOARD.ink, valign:'middle' }), make('text', { text:'{תאריך לועזי} · {מזג אוויר}', x:30, y:20, w:300, h:54, size:28, color:BOARD.ink, align:'left', valign:'middle' }),
     heading2('זמני היום ב{עיר}', 850, 112, 400), make('list', { text:'{לוח זמנים מלא}', x:850, y:162, w:400, h:440, size:27, color:BOARD.ink, accent:BOARD.gold, fill:'#000000', opacity:52 }),
     make('clock', { x:380, y:150, w:450, h:170, size:124, color:BOARD.ink, format:'short' }), make('text', { text:'שעון 770: {שעון 770}', x:380, y:310, w:450, h:44, size:26, color:BOARD.gold }),
     make('text', { text:'{גבורות}\n{ברכת השנים}', x:400, y:384, w:410, h:100, size:28, color:BOARD.ink, fill:'#000000', opacity:52, radius:16, padding:10, valign:'middle' }), make('text', { text:'כניסת שבת {כניסת שבת}\nצאת שבת {צאת שבת}', x:380, y:506, w:450, h:90, size:27, color:BOARD.ink, valign:'middle' }),
@@ -33,6 +35,8 @@ const TEMPLATES = {
   times:() => [make('text', { text:'זמני היום ב{עיר}', x:140, y:40, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{יום בשבוע}, {תאריך עברי}', x:140, y:118, w:1000, h:50, size:32 }), make('list', { x:290, y:190, w:700, h:390, size:36, text:'{לוח זמנים מלא}', accent:BOARD.gold, fill:'#000000', opacity:52 }), make('clock', { x:440, y:600, w:400, h:90, size:64, format:'short' })],
   free:() => [make('text', { text:'{תאריך עברי}', title:'תאריך עברי', x:390, y:40, w:500, h:60, size:40, bold:true, color:BOARD.gold }), make('clock', { x:440, y:110, w:400, h:110, size:88, format:'short' }), ...separateTimes(true, { x:390, y:240, w:500, h:440 })],
   study:() => [make('text', { text:'הלימוד היומי', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{תאריך עברי}', x:140, y:124, w:1000, h:50, size:32 }), make('list', { x:140, y:200, w:1000, h:460, size:32, text:'חומש | {חומש יומי}\nתהילים | {תהילים יומי}\nתניא | {תניא יומי}\nרמב״ם, פרק אחד | {רמב״ם פרק אחד}\nרמב״ם, שלושה פרקים | {רמב״ם שלושה פרקים}\nספר המצוות | {ספר המצוות}', accent:'#ffffff', color:BOARD.gold, fill:'#000000', opacity:52 })],
+  hayom:() => [make('text', { text:'היום יום', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{יום בשבוע}, {תאריך עברי}', x:140, y:124, w:1000, h:50, size:32 }), make('text', { text:'{היום יום}', title:'היום יום', x:120, y:200, w:1040, h:460, size:40, line:1.5, align:'right', valign:'middle', fill:'#000000', opacity:52, radius:20, padding:32 })],
+  weather:() => [make('text', { text:'מזג האוויר ב{עיר}', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('text', { text:'{סמל מזג אוויר}', x:690, y:150, w:250, h:190, size:140, valign:'middle' }), make('text', { text:'{טמפרטורה}', x:340, y:150, w:330, h:190, size:150, bold:true, valign:'middle' }), make('text', { text:'היום: {תחזית היום}', x:240, y:350, w:800, h:56, size:34, valign:'middle' }), make('list', { text:'{תחזית לימים הבאים}', x:290, y:430, w:700, h:200, size:34, accent:BOARD.gold, fill:'#000000', opacity:52 }), make('text', { text:'נתונים: MET Norway', x:440, y:668, w:400, h:30, size:18, color:'#c8d2dc' })],
   events:() => [make('text', { text:'לוח אירועים להיום', x:140, y:46, w:1000, h:80, size:54, bold:true, color:BOARD.gold }), make('list', { x:240, y:160, w:800, h:380, size:36, text:'{לוח אירועים}', accent:BOARD.gold, fill:'#000000', opacity:52 }), make('text', { text:'הבא בתור: {האירוע הבא}, עוד {זמן עד האירוע הבא}', x:140, y:580, w:1000, h:80, size:36, valign:'middle' })],
   notice:() => [make('tag', { text:'הודעה', x:510, y:120, w:260 }), make('text', { text:'כותרת ההודעה', x:140, y:220, w:1000, h:110, size:80, bold:true }), make('text', { text:'כאן כותבים את הפרטים', x:140, y:370, w:1000, h:160, size:38 })]
 };
@@ -104,14 +108,15 @@ async function readProject() {
   let list = [], settings = normalizeSettings();
   try { const saved = await store('readonly', s => s.get('current')); list = normalize(saved?.screens); settings = normalizeSettings(saved?.settings); } catch {}
   if (!list.length) { try { list = normalize(JSON.parse(localStorage.getItem('studioflow-screens') || '[]')); } catch {} }
-  return { screens:list.length ? list : [newScreen('לוח היום', 'board'), newScreen('הלימוד היומי', 'study')], settings };
+  return { screens:list.length ? list : [newScreen('לוח היום', 'board'), newScreen('הלימוד היומי', 'study'), newScreen('היום יום', 'hayom')], settings };
 }
 /* Open windows on this computer (editor, management, display) update each other. */
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('studioflow') : null;
-const writeProject = project => store('readwrite', s => s.put({ version:4, ...project }, 'current')).then(() => channel?.postMessage('saved'));
+const writeProject = project => StudioCloud.save(project);
 async function shrinkPicture(file, limit = 1920) {
   const bitmap = await createImageBitmap(file), ratio = Math.min(1, limit / Math.max(bitmap.width, bitmap.height)), canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * ratio); canvas.height = Math.round(bitmap.height * ratio);
   canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const small = canvas.toDataURL('image/webp', .88); if (small.startsWith('data:image/webp')) return { src:small, ratio:canvas.width / canvas.height };
   return { src:/png|webp|gif/.test(file.type) ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', .86), ratio:canvas.width / canvas.height };
 }

@@ -210,6 +210,27 @@ const StudioLive = (() => {
     return out;
   }
 
+  /* Filled by feeds.js: the daily saying by civil day, and hourly weather for the chosen place. */
+  let feeds = { hayom:{}, weather:[] };
+  const setFeeds = value => { feeds = { ...feeds, ...value }; };
+  const SKY = { clearsky:['בהיר', '☀️'], fair:['נאה', '🌤️'], partlycloudy:['מעונן חלקית', '⛅'], cloudy:['מעונן', '☁️'], fog:['ערפל', '🌫️'], rain:['גשם', '🌧️'], sleet:['גשם ושלג', '🌨️'], snow:['שלג', '❄️'] };
+  function sky(code) {
+    const [, power, name, shower, thunder] = /^(light|heavy)?s?(clearsky|fair|partlycloudy|cloudy|fog|rain|sleet|snow)(showers)?(andthunder)?/.exec(code || '') || []; if (!name) return ['', ''];
+    let [text, sign] = SKY[name]; if (shower && name === 'rain') text = 'ממטרים'; if (power) text += power === 'light' ? (text === 'ממטרים' ? ' קלים' : ' קל') : (text === 'ממטרים' ? ' חזקים' : ' חזק'); return thunder ? [`${text} וסופות רעמים`, '⛈️'] : [text, sign];
+  }
+  function weather(now, s) {
+    const time = now.getTime(), hours = feeds.weather, current = hours.findLast(hour => hour[0] <= time), empty = { 'טמפרטורה':'', 'מזג אוויר':'', 'סמל מזג אוויר':'', 'תחזית היום':'', 'תחזית לימים הבאים':'' };
+    if (!current || time - current[0] > 3 * 3600000) return empty;
+    const today = civilDay(now, s.tz), degree = value => `\u2066${Math.round(value)}°\u2069`, [text, sign] = sky(current[2]);
+    const range = day => {
+      const list = hours.filter(hour => civilDay(new Date(hour[0]), s.tz) === day), noon = day * DAY + 10 * 3600000; if (list.length < 3 && !list.some(hour => hour[3] !== null)) return null;
+      if (day === today && +clock(list[0][0], s.tz).slice(0, 2) > 8) return null; // the morning is missing, so the range would be wrong
+      const inside = list.filter(hour => civilDay(new Date(hour[0] + 6 * 3600000 - 1), s.tz) === day), all = [...list.map(hour => hour[1]), ...inside.flatMap(hour => [hour[3], hour[4]]).filter(value => value !== null)], middle = list.reduce((best, hour) => Math.abs(hour[0] - noon) < Math.abs(best[0] - noon) ? hour : best);
+      return `${degree(Math.min(...all))} עד ${degree(Math.max(...all))}, ${sky(middle[2])[0]}`;
+    };
+    return { 'טמפרטורה':degree(current[1]), 'מזג אוויר':`${degree(current[1])} ${text}`, 'סמל מזג אוויר':sign, 'תחזית היום':range(today) || '', 'תחזית לימים הבאים':[1, 2, 3].map(i => [today + i, range(today + i)]).filter(item => item[1]).map(([day, value]) => `${weekday(day) === 6 ? 'שבת' : `יום ${WEEKDAYS[weekday(day)]}`} | ${value}`).join('\n') };
+  }
+
   const dayCache = { key:'', value:null };
   /* Everything that stays the same between midnight, sunset and settings changes. */
   function daily(now, s) {
@@ -233,7 +254,7 @@ const StudioLive = (() => {
   }
   function groups(now = new Date(), settings = {}) {
     const s = { ...DEFAULTS, ...settings }, planned = events(now, s);
-    return [['שעון', { 'שעה':clock(now.getTime(), s.tz), 'שעה עם שניות':clock(now.getTime(), s.tz, true), 'שעון 770':`\u2066${clock(now.getTime(), 'America/New_York', false, true)}\u2069` }], ...daily(now, s).slice(0, 3), ...(planned ? [['אירועים', planned]] : []), ...daily(now, s).slice(3)];
+    return [['שעון', { 'שעה':clock(now.getTime(), s.tz), 'שעה עם שניות':clock(now.getTime(), s.tz, true), 'שעון 770':`\u2066${clock(now.getTime(), 'America/New_York', false, true)}\u2069` }], ...daily(now, s).slice(0, 3), ['היום יום', { 'היום יום':feeds.hayom[civilDay(now, s.tz)] || '' }], ['מזג אוויר', weather(now, s)], ...(planned ? [['אירועים', planned]] : []), ...daily(now, s).slice(3)];
   }
   const values = (now, settings) => Object.assign({}, ...groups(now, settings).map(([, items]) => items));
   const hasFields = text => /\{[^{}\n]+\}/.test(text || '');
@@ -242,7 +263,9 @@ const StudioLive = (() => {
     return hidden.length && hasFields(value) ? value.split('\n').flatMap(line => { if (!off(line)) return [line]; const kept = line.split(' · ').filter(part => !off(part)); return kept.length ? [kept.join(' · ')] : []; }).join('\n') : value; };
   const isHidden = (text, hidden = []) => hidden.length > 0 && hasFields(text) && !shown(text, hidden).trim();
   /* Unknown names stay visible, so a typing mistake is noticed. */
-  const resolve = (text, live, hidden = []) => shown(text, hidden).replace(/\{([^{}\n]+)\}/g, (all, name) => Object.hasOwn(live, name.trim()) ? live[name.trim()] : all);
+  const put = (text, live) => text.replace(/\{([^{}\n]+)\}/g, (all, name) => Object.hasOwn(live, name.trim()) ? live[name.trim()] : all);
+  /* A line whose values are all empty right now is left out, and in a line of parts between dots, a part whose value is empty right now is left out. */
+  const resolve = (text, live, hidden = []) => shown(text, hidden).split('\n').filter(line => { const names = [...line.matchAll(/\{([^{}\n]+)\}/g)]; return !names.length || names.some(m => put(m[0], live)); }).map(line => line.includes(' · ') ? line.split(' · ').filter(part => !/^\{[^{}]+\}$/.test(part.trim()) || put(part.trim(), live)).map(part => put(part, live)).join(' · ') : put(line, live)).join('\n');
 
-  return { CITIES, DEFAULTS, groups, values, resolve, hasFields, isHidden, setExternal, occasion, OCCASIONS, MONTHS, _test:{ zmanim, hebrewDateText, hebrew, portions, weekPortion, PARSHIOT, rambamOne, rambamThree, tehillim, tanya, mitzvah, season, omer, civilDay } };
+  return { CITIES, DEFAULTS, groups, values, resolve, hasFields, isHidden, setExternal, setFeeds, occasion, OCCASIONS, MONTHS, _test:{ zmanim, hebrewDateText, hebrew, portions, weekPortion, PARSHIOT, rambamOne, rambamThree, tehillim, tanya, mitzvah, season, omer, civilDay, sky } };
 })();

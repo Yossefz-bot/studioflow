@@ -18,4 +18,11 @@ const occasion = (time, more) => Live.occasion(new Date(time), place('ירושל
 assert.deepEqual(['2026-12-23T12:00:00+02:00', '2026-12-25T15:00:00+02:00', '2026-12-25T16:30:00+02:00', '2026-12-26T18:00:00+02:00', '2026-12-20T12:00:00+02:00', '2026-12-04T17:00:00+02:00', '2027-04-21T19:30:00+03:00', '2027-08-11T20:00:00+03:00', '2025-03-13T12:00:00+02:00'].map(time => occasion(time)), ['weekday', 'weekday', 'shabbat', 'weekday', 'fast', 'chanukah', 'pesach', 'fast', 'fast']);
 assert.equal(occasion('2026-12-23T12:00:00+02:00', { dates:[{ id:'a', name:'x', day:13, month:'Tevet' }] }), 'own');
 assert.equal(Live.resolve('א {שקיעה} · ב {עיר}\nג {שקיעה}', day, ['שקיעה']), 'ב צפת', 'a switched-off value takes its label with it');
+assert.equal(Live.resolve('היום: {א}\nב {ג} · {א}', { 'א':'', 'ג':'1' }), 'ב 1', 'empty values leave no lonely label');
+Live.setFeeds({ weather:Array.from({ length:40 }, (_, i) => [Date.parse('2026-12-23T04:00:00+02:00') + i * 3600000, i === 9 ? 19 : 10, 'lightrainshowers_day', null, null]) });
+const sky = at('2026-12-23T12:00:00+02:00', place('ירושלים')); assert.match(sky['מזג אוויר'], /10°.*ממטרים קלים/); assert.match(sky['תחזית היום'], /10°.*19°/);
+const Server = await import('./server/worker.js'), civil = Date.UTC(2026, 11, 24) / 86400000;
+assert.equal(Server.hebrewTitle(civil), 'י"ד טבת'); assert.equal(Server.hebrewTitle(Date.UTC(2027, 1, 22) / 86400000), 'ט"ו אדר א\'');
+assert.equal(Server.plain("שורה.\n\nדער איז און ניט פון די\n----תרגום ללה\"ק: [[א|ב]] ג.<noinclude>{{x}}</noinclude>"), 'שורה.\nב ג.');
+assert.equal(Server.saying('<div>x</div><div>\nיד טבת<br>\nיום ג (תש"ג)<br>\nשיעורים: חומש: א.<br>\nתניא: פרק י.<br>\n<br>\nפתגם &quot;ב&quot;.<br>\n</div>'), 'פתגם "ב".');
 console.log('PASS live data');

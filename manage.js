@@ -1,20 +1,20 @@
 /* The everyday page: city, what is shown, backgrounds, messages and which screens are on. */
 const TIMES_LIST = '{לוח זמנים מלא}', TIMES = ['הנץ החמה', 'סוף זמן קריאת שמע', 'סוף זמן תפילה', 'חצות היום', 'מנחה גדולה', 'שקיעה', 'צאת הכוכבים'];
-const SECTIONS = { city:'עיר וזמנים', shown:'מה מוצג', backgrounds:'רקעים', screens:'מסכים', texts:'הודעות' };
-let project = null, section = 'city', looking = 0, occasion = '', saving = 0, uploadFor = null;
+const SECTIONS = { city:'עיר וזמנים', shown:'מה מוצג', backgrounds:'רקעים', screens:'מסכים', texts:'הודעות', remote:'מרחוק' };
+let project = null, section = location.hash.includes('setup=') ? 'remote' : 'city', looking = 0, occasion = '', saving = 0, uploadFor = null;
 const stage = $('#stage'), hint = (text, extra = '') => Object.assign(document.createElement('p'), { className:`hint ${extra}`, textContent:text });
 const current = () => project.screens[looking];
 
 function save() {
   $('#save').textContent = 'שומר…'; clearTimeout(saving);
   const mine = saving = setTimeout(async () => {
-    try { await writeProject(project); $('#save').textContent = 'נשמר בדפדפן הזה'; }
+    try { await writeProject(project); $('#save').textContent = StudioCloud.label(); }
     catch { $('#save').textContent = 'השמירה נכשלה'; toast('לא הצלחנו לשמור. ייתכן שנגמר המקום בדפדפן.'); }
     if (saving === mine) saving = 0;
   }, 250);
 }
 function look() {
-  StudioPlayer.configure(project.settings);
+  StudioPlayer.configure(project.settings); StudioFeeds.follow(project.settings, () => { look(); if (section === 'shown') render(); });
   StudioPlayer.preview(occasion ? { key:occasion } : null);
   StudioPlayer.draw(stage, current(), true);
 }
@@ -49,7 +49,7 @@ const PANES = {
         const used = texts.includes(`{${key}}`) || (listed && TIMES.includes(key)), short = String(value || '—').split('\n')[0];
         if (used) { nodes.push(toggle(key, !s.hidden.includes(key), on => update(x => { x.hidden = on ? x.hidden.filter(item => item !== key) : [...x.hidden, key]; }), short)); return; }
         const line = document.createElement('div'); line.className = 'switch'; line.style.cursor = 'default';
-        const several = String(value).includes('\n'), add = button('＋ הוספה', () => { current().elements.push(make(several ? 'list' : 'text', { text:`{${key}}`, title:key, x:400, y:several ? 180 : 325, h:several ? 360 : 70 })); update(x => { x.hidden = x.hidden.filter(item => item !== key); }); toast(`${key} נוסף למסך "${current().name}". את המקום שלו קובעים בעורך.`); });
+        const add = button('＋ הוספה', () => { current().elements.push(fieldItem(key, value)); update(x => { x.hidden = x.hidden.filter(item => item !== key); }); toast(`${key} נוסף למסך "${current().name}". את המקום שלו קובעים בעורך.`); });
         add.setAttribute('aria-label', `הוספת ${key} למסך`);
         line.append(Object.assign(document.createElement('span'), { textContent:key }), Object.assign(document.createElement('b'), { textContent:short }), add); nodes.push(line);
       });
@@ -92,6 +92,25 @@ const PANES = {
     });
     return nodes;
   },
+  remote() {
+    const { state } = StudioCloud, nodes = [], problem = Object.assign(hint('', 'warn'), { id:'problem' });
+    const MESSAGES = { login:'שם המשתמש או הסיסמה לא נכונים.', wait:'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.', code:'הקוד לא נמצא או שפג תוקפו.', taken:'השם הזה כבר תפוס.', details:'חסר פרט, או שהסיסמה קצרה מ־10 תווים.', offline:'אין חיבור לשרת. נסו שוב.' };
+    const run = (node, action) => async event => { event?.preventDefault(); node.disabled = true; problem.textContent = ''; try { await action(); } catch (error) { problem.textContent = MESSAGES[error.code] || 'משהו השתבש. נסו שוב.'; } node.disabled = false; };
+    const secret = (label, complete) => { const node = input('password', '', { autocomplete:complete, required:true }); return [node, field(label, node)]; };
+    if (!state.name) {
+      const code = new URLSearchParams(location.hash.slice(1)).get('setup'), form = document.createElement('form'), name = input('text', '', { autocomplete:'username', required:true, minLength:3, maxLength:60 }), [password, box] = secret(code ? 'סיסמה חדשה, לפחות 10 תווים' : 'סיסמה', code ? 'new-password' : 'current-password'), send = button(code ? 'יצירת החשבון' : 'כניסה', null, 'wide primary'); name.dir = 'ltr'; if (code) password.minLength = 10; send.type = 'submit';
+      form.append(field('שם משתמש או אימייל', name), box, send); form.onsubmit = run(send, async () => { await StudioCloud.enter(code ? 'setup' : 'login', { name:name.value, password:password.value, code }); history.replaceState(null, '', location.pathname); await start(); toast('מחוברים. מעכשיו כל שינוי נשמר בענן.'); });
+      return [hint(code ? 'יוצרים חשבון פעם אחת. אחר כך נכנסים איתו מכל מחשב או טלפון.' : 'נכנסים כדי לשמור בענן ולעדכן את המסכים מכל מקום.'), form, problem];
+    }
+    const list = document.createElement('div'), code = input('text', '', { inputMode:'numeric', maxLength:7, placeholder:'123 456' }), name = input('text', '', { maxLength:60, placeholder:'למשל: הכניסה לבית הכנסת' }), link = button('חיבור המסך', null, 'wide primary'); code.dir = 'ltr';
+    const show = async () => { try { const { devices } = await StudioCloud.call('devices'); list.replaceChildren(...(devices.length ? devices.map(device => { const line = document.createElement('div'), minutes = Math.round((Date.now() - device.seen) / 60000), live = minutes < 5; line.className = 'switch'; const erase = button('ניתוק', async () => { if (erase.dataset.sure) { await StudioCloud.call(`devices/${device.id}`, { method:'DELETE' }).catch(() => toast('הניתוק נכשל. נסו שוב.')); show(); } else { erase.dataset.sure = 1; erase.textContent = 'לנתק?'; } }, 'danger'); line.append(Object.assign(document.createElement('span'), { textContent:device.name }), Object.assign(document.createElement('b'), { className:live ? 'live' : '', textContent:live ? '● מחובר' : `נראה לאחרונה ${new Date(device.seen).toLocaleString('he-IL', { dateStyle:'short', timeStyle:'short' })}` }), erase); return line; }) : [hint('עוד לא חובר מסך.')])); } catch { list.replaceChildren(hint('לא הצלחנו לטעון את רשימת המסכים.', 'warn')); } };
+    link.onclick = run(link, async () => { await StudioCloud.call('devices', { method:'POST', data:{ code:code.value, name:name.value.trim() || 'מסך' } }); toast('המסך חובר. הוא יתחיל להציג בתוך כמה שניות.'); code.value = name.value = ''; await show(); });
+    nodes.push(hint(`מחוברים בשם ${state.name}. שינוי כאן מגיע למסכים בתוך כמה שניות.`), heading('המסכים שלי'), list, heading('חיבור מסך חדש'), hint(`פותחים במסך את הכתובת ${location.host}/display.html ומקלידים כאן את הקוד שמופיע עליו.`), row(field('הקוד מהמסך', code), field('שם המסך', name)), link, problem);
+    const [old, oldBox] = secret('הסיסמה הנוכחית', 'current-password'), [fresh, freshBox] = secret('סיסמה חדשה, לפחות 10 תווים', 'new-password'), more = document.createElement('details'), swap = button('החלפת הסיסמה', null, 'wide'), form = document.createElement('form'); form.style.padding = '0 11px 11px'; swap.type = 'submit'; form.append(oldBox, freshBox, swap); form.onsubmit = run(swap, async () => { await StudioCloud.call('password', { method:'POST', data:{ old:old.value, password:fresh.value } }); old.value = fresh.value = ''; toast('הסיסמה הוחלפה. שאר המכשירים נותקו מהחשבון.'); });
+    const out = button('יציאה מהחשבון', null, 'wide danger'); out.onclick = run(out, async () => { await StudioCloud.leave(); render(); }); more.append(Object.assign(document.createElement('summary'), { textContent:'סיסמה ויציאה' }), form, out);
+    const aside = document.createElement('div'); StudioCloud.before().then(old => { if (old) aside.append(hint('הגרסה שהייתה בדפדפן הזה לפני הענן נשמרה בצד.'), button('הורדת הגרסה הקודמת', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(old)], { type:'application/json' })); a.download = 'studioflow-before-cloud.json'; a.click(); }, 'wide')); });
+    nodes.push(more, aside); show(); return nodes;
+  },
   texts() {
     const s = project.settings, nodes = [field('ההודעה בתחתית הלוח', typed(s.message, 'הודעה', (x, value) => { x.message = value; }, 'textarea')), hint('בכל מסך אפשר לשבץ אותה בעורך עם השדה {הודעה}.')];
     const pairs = (key, draw, create) => { s[key].forEach((item, index) => { const line = document.createElement('div'), erase = button('✕', () => update(x => { x[key].splice(index, 1); }), 'small'); erase.setAttribute('aria-label', 'מחיקה'); line.className = 'pair'; line.append(...draw(item, index), erase); nodes.push(line); }); nodes.push(button('＋ הוספה', () => update(x => { x[key].push(create()); }), 'wide')); };
@@ -119,5 +138,9 @@ $('#picture').onchange = async event => {
   } catch { toast('לא הצלחנו לפתוח את התמונה. נסו קובץ JPG או PNG.'); }
 };
 async function start() { project = await readProject(); looking = Math.min(looking, project.screens.length - 1); look(); render(); }
-channel?.addEventListener('message', () => { if (!saving) start(); });
-start().then(() => { const size = () => StudioPlayer.fit(stage, $('#stage-wrap')); size(); new ResizeObserver(size).observe($('#stage-wrap')); setInterval(() => StudioPlayer.tick(stage, true), 500); StudioPlayer.follow(project.settings.source, good => { if (good) { look(); if (section === 'shown') render(); } }); });
+const busy = () => document.activeElement?.matches('#pane input,#pane textarea,#pane select');
+async function reload() { if (saving) return; if (!busy()) return start(); project = await readProject(); looking = Math.min(looking, project.screens.length - 1); look(); }
+channel?.addEventListener('message', reload);
+StudioCloud.watch((state, event) => { if (!saving) $('#save').textContent = StudioCloud.label(); if (event === 'loaded') reload(); if (event === 'replaced') toast('המסכים עודכנו ממכשיר אחר. מוצגת הגרסה החדשה.'); });
+const ready = start(); ready.then(() => StudioCloud.start()).then(() => { if (section === 'remote') render(); });
+ready.then(() => { const size = () => StudioPlayer.fit(stage, $('#stage-wrap')); size(); new ResizeObserver(size).observe($('#stage-wrap')); setInterval(() => StudioPlayer.tick(stage, true), 500); StudioPlayer.follow(project.settings.source, good => { if (good) { look(); if (section === 'shown') render(); } }); });
